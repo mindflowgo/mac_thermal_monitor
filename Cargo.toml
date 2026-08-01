@@ -1,0 +1,9 @@
+[package]
+name = "mac_thermal_monitor"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+# For native macOS UI via Objective-C bindings
+objc = "0.2"
+cocoa = "0.25"
