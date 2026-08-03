@@ -36,6 +36,11 @@ sudo ./target/release/mac_thermal_monitor
 - Evaluates system thermal level, fan RPM, and CPU speed limits every 3 seconds.
 - Uses native macOS `NSStatusItem` / `NSMenu` Cocoa bindings in Rust with minimal memory footprint (<5MB RAM).
 
+## Core Functions
+pmset -g thermlog
+sudo powermetrics --samplers smc (intel)
+sudo powermetrics -s thermal -n 1 (apple)
+
 ## License
 
 MIT

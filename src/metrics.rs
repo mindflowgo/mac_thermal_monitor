@@ -1,12 +1,4 @@
-use std::io::{BufRead, BufReader};
-use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicI32, Ordering};
-use std::sync::Once;
-use std::thread;
-
-/// Global atomic store for real-time CPU speed limit from pmset thermlog stream
-static CPU_SPEED_LIMIT: AtomicI32 = AtomicI32::new(100);
-static START_LISTENER_ONCE: Once = Once::new();
+use std::process::Command;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ThermalMetrics {
@@ -48,14 +40,19 @@ impl ThermalMetrics {
             || self.cpu_speed_limit < 100
     }
 
-    /// Collect thermal metrics from powermetrics and live pmset stream
+    /// Collect thermal metrics from powermetrics and live pmset therm status
     pub fn collect() -> Self {
-        ensure_thermlog_listener_started();
-
         let mut metrics = Self::default();
-        metrics.cpu_speed_limit = CPU_SPEED_LIMIT.load(Ordering::Relaxed);
 
-        // Run powermetrics for 1 sample (100ms sampling window)
+        // 1. Fetch live CPU speed limit snapshot from pmset -g therm
+        if let Ok(output) = Command::new("pmset").args(["-g", "therm"]).output() {
+            if output.status.success() {
+                let stdout = String::from_utf8_lossy(&output.stdout);
+                metrics.parse_thermlog_stdout(&stdout);
+            }
+        }
+
+        // 2. Run powermetrics for 1 sample (100ms sampling window)
         let pm_output = Command::new("powermetrics")
             .args(["--samplers", "smc", "-n", "1", "-i", "100"])
             .output();
@@ -126,8 +123,7 @@ impl ThermalMetrics {
         }
     }
 
-    /// Parse pmset -g thermlog output string (used in unit tests / manual stream parsing)
-    #[allow(dead_code)]
+    /// Parse pmset -g therm output string
     pub fn parse_thermlog_stdout(&mut self, text: &str) {
         for line in text.lines().rev() {
             if line.contains("CPU_Speed_Limit") {
@@ -140,44 +136,6 @@ impl ThermalMetrics {
             }
         }
     }
-}
-
-/// Spawns a background thread to continuously stream `pmset -g thermlog`
-/// and update `CPU_SPEED_LIMIT` whenever new events arrive.
-fn ensure_thermlog_listener_started() {
-    START_LISTENER_ONCE.call_once(|| {
-        thread::spawn(|| loop {
-            let mut child = match Command::new("pmset")
-                .args(["-g", "thermlog"])
-                .stdout(Stdio::piped())
-                .spawn()
-            {
-                Ok(c) => c,
-                Err(_) => {
-                    thread::sleep(std::time::Duration::from_secs(5));
-                    continue;
-                }
-            };
-
-            if let Some(stdout) = child.stdout.take() {
-                let reader = BufReader::new(stdout);
-                for line_result in reader.lines() {
-                    if let Ok(line) = line_result {
-                        if line.contains("CPU_Speed_Limit") {
-                            if let Some(val_str) = line.split('=').nth(1) {
-                                if let Some(val) = extract_first_number(val_str) {
-                                    CPU_SPEED_LIMIT.store(val as i32, Ordering::Relaxed);
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            let _ = child.wait();
-            thread::sleep(std::time::Duration::from_secs(2));
-        });
-    });
 }
 
 /// Helper function to extract the first floating point or integer number from a string chunk
