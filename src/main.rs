@@ -131,8 +131,8 @@ unsafe fn create_and_set_menu(status_item: id, metrics: &ThermalMetrics) {
     let gpu_temp_str = format!("GPU die temperature: {:.2} C", metrics.gpu_die_temp);
     menu.addItem_(create_menu_item(&gpu_temp_str));
 
-    // 6. CPU Speed Limit (only if throttled / < 100)
-    if metrics.cpu_speed_limit < 100 {
+    // 6. CPU Speed Limit (only if throttled / < 95)
+    if metrics.cpu_speed_limit < 95 {
         let speed_str = format!("CPU_Speed_Limit = {} ***", metrics.cpu_speed_limit);
         menu.addItem_(create_menu_item(&speed_str));
     }

@@ -32,12 +32,12 @@ impl ThermalMetrics {
     /// Returns true if:
     /// - CPU Thermal level > 110
     /// - GPU Thermal level > 100
-    /// - CPU_Speed_Limit < 100
+    /// - CPU_Speed_Limit < 95
     /// (Fan speed, CPU die temp, and GPU die temp do NOT trigger the red-dot criteria)
     pub fn is_alert_condition(&self) -> bool {
         self.cpu_thermal_level > 110.0
             || self.gpu_thermal_level > 100.0
-            || self.cpu_speed_limit < 100
+            || self.cpu_speed_limit < 95
     }
 
     /// Collect thermal metrics from powermetrics and live pmset therm status
